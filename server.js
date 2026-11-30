@@ -1,7 +1,7 @@
 import {makeGuidedApi} from './study/guided.js';
 import {createBookApi,loadBook} from './study/book-api.js';
 import {assessTool,lessonObjectives,makeCourse} from './lesson-course.js';
-import {randomUUID,createHash} from 'node:crypto';
+import {randomUUID,createHash,timingSafeEqual} from 'node:crypto';
 import {readPage,validPageImage} from './page-image.js';
 import {createServer} from 'node:http';
 import {mkdirSync,readFileSync} from 'node:fs';
@@ -33,8 +33,23 @@ const provider=createVoiceProvider();
 let lastCheck=0, pageInFlight=false;
 
 const port=Number(process.env.PORT||3650);
-const host='127.0.0.1:'+port;
-const origin='http://'+host;
+const externalUrl=process.env.RENDER_EXTERNAL_URL;
+const origin=externalUrl?new URL(externalUrl).origin:'http://127.0.0.1:'+port;
+const host=new URL(origin).host;
+const accessPassword=process.env.TEACHER_ACCESS_PASSWORD;
+const fingerprint=value=>createHash('sha256').update(value).digest();
+const credentials=accessPassword?'Basic '+Buffer.from('teacher:'+accessPassword).toString('base64'):'';
+const sessionToken=credentials?fingerprint('teacher-session:'+credentials).toString('hex'):'';
+const equals=(first,second)=>timingSafeEqual(fingerprint(first),fingerprint(second));
+function authorized(req,res){
+  if(!externalUrl)return true;
+  if(!accessPassword)return false;
+  const token=req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith('teacher_session='));
+  if(token&&equals(token,'teacher_session='+sessionToken))return true;
+  if(!equals(req.headers.authorization||'',credentials))return false;
+  res?.setHeader('Set-Cookie','teacher_session='+sessionToken+'; Path=/; Secure; HttpOnly; SameSite=Strict');
+  return true;
+}
 const assets={'/english-method.js':['english-method.js','text/javascript'],'/study':['study/index.html','text/html'],'/study.js':['study/study.js','text/javascript'],'/guided-ui.js':['study/guided-ui.js','text/javascript'],'/study.css':['study/study.css','text/css'],'/study-hanzi.js':['node_modules/hanzi-writer/dist/hanzi-writer.min.js','text/javascript'],'/board-engine.js':['board-engine.js','text/javascript'],'/classroom-ui.js':['classroom-ui.js','text/javascript'],'/':['index.html','text/html'],'/app.js':['app.js','text/javascript'],'/style.css':['style.css','text/css'],'/capture.js':['capture.js','text/javascript'],'/learning.js':['learning.js','text/javascript']};
 const json=(res,code,data)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(data));};
 const stmt=(sql)=>db.prepare(sql);
@@ -44,9 +59,17 @@ async function body(req,limit=250000){
   return JSON.parse(data||'{}');
 }
 const app=createServer(async(req,res)=>{
-  if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin))return json(res,403,{error:'الخادم محلي.'});
+  if(externalUrl&&req.method==='GET'&&req.url==='/healthz'){
+    res.writeHead(200);return res.end('ok');
+  }
+  if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin))return json(res,403,{error:'عنوان الطلب غير مسموح.'});
+  if(!authorized(req,res)){
+    if(!accessPassword)return json(res,503,{error:'إعداد الوصول إلى المعلم مطلوب.'});
+    res.setHeader('WWW-Authenticate','Basic realm="Integrated Teacher", charset="UTF-8"');
+    return json(res,401,{error:'سجّل الدخول إلى المعلم.'});
+  }
   res.setHeader('X-Content-Type-Options','nosniff');
-  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' ws://"+host+"; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'");
+  res.setHeader('Content-Security-Policy',"default-src 'self'; connect-src 'self' "+origin.replace(/^http/,'ws')+"; style-src 'self'; img-src 'self' blob:; media-src 'self' blob:; object-src 'none'; frame-ancestors 'none'");
   const url=new URL(req.url,origin);
   const path=url.pathname, lang=url.searchParams.get('lang')||'en';
   if(req.method==='GET' && Object.hasOwn(assets,path)){
@@ -190,7 +213,7 @@ const app=createServer(async(req,res)=>{
 });
 const voice=new WebSocketServer({noServer:true,maxPayload:32000});
 app.on('upgrade',(req,socket,head)=>{
-  if(req.headers.host!==host||req.headers.origin!==origin||!req.url.startsWith('/live?')||voice.clients.size){socket.destroy();return;}
+  if(req.headers.host!==host||req.headers.origin!==origin||!authorized(req)||!req.url.startsWith('/live?')||voice.clients.size){socket.destroy();return;}
   voice.handleUpgrade(req,socket,head,client=>voice.emit('connection',client,req));
 });
 voice.on('connection',(client,req)=>{
@@ -456,7 +479,7 @@ voice.on('connection',(client,req)=>{
   client.on('error',()=>client.close());
   client.on('close',()=>{clearTimeout(openingTimer);clearTimeout(pageReplyTimer);clearTimeout(pageIdleTimer);upstream.close();});
 });
-app.listen(port,'127.0.0.1',()=>console.log(origin));
+app.listen(port,externalUrl?'0.0.0.0':'127.0.0.1',()=>console.log(origin));
 
 
 

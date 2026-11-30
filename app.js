@@ -383,7 +383,7 @@ async function startVoice(){
     if(activity!=='page'||$('page-mic').checked)await enableMicrophone(s);
     if(session!==s)return;
     if(activity==='page')$('transcript').parentElement.open=true;
-    const socket=new WebSocket('ws://'+location.host+'/live?'+new URLSearchParams({lang,activity,...(activity==='page'?{pageId,course:'yes',sentence:sentenceIndex,stage:pageStage,pageReview:pageReview?'yes':'no'}:{}),mode:s.ptt?'ptt':'auto',voice:$('voice').value,consent:'yes'}));
+    const socket=new WebSocket(location.origin.replace(/^http/,'ws')+'/live?'+new URLSearchParams({lang,activity,...(activity==='page'?{pageId,course:'yes',sentence:sentenceIndex,stage:pageStage,pageReview:pageReview?'yes':'no'}:{}),mode:s.ptt?'ptt':'auto',voice:$('voice').value,consent:'yes'}));
     s.socket=socket;
     status('جارٍ الاتصال بمعلم Gemini…');
     socket.onmessage=event=>{
