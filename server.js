@@ -33,16 +33,23 @@ const provider=createVoiceProvider();
 let lastCheck=0, pageInFlight=false;
 
 const port=Number(process.env.PORT||3650);
-const externalUrl=process.env.RENDER_EXTERNAL_URL;
-const origin=externalUrl?new URL(externalUrl).origin:'http://127.0.0.1:'+port;
-const host=new URL(origin).host;
+const externalOrigins=[
+  process.env.TEACHER_PUBLIC_ORIGIN,
+  process.env.RENDER_EXTERNAL_URL,
+  ...[process.env.REPLIT_DEV_DOMAIN,process.env.REPLIT_DOMAINS]
+    .filter(Boolean).flatMap(value=>value.split(',')).map(domain=>domain.trim()).filter(Boolean)
+    .map(domain=>'https://'+domain)
+].filter(Boolean).map(value=>new URL(value).origin);
+const hosted=externalOrigins.length>0||Boolean(process.env.REPLIT_DEPLOYMENT||process.env.REPL_ID);
+const origins=new Map((hosted?externalOrigins:['http://127.0.0.1:'+port])
+  .map(value=>[new URL(value).host,value]));
 const accessPassword=process.env.TEACHER_ACCESS_PASSWORD;
 const fingerprint=value=>createHash('sha256').update(value).digest();
 const credentials=accessPassword?'Basic '+Buffer.from('teacher:'+accessPassword).toString('base64'):'';
 const sessionToken=credentials?fingerprint('teacher-session:'+credentials).toString('hex'):'';
 const equals=(first,second)=>timingSafeEqual(fingerprint(first),fingerprint(second));
 function authorized(req,res){
-  if(!externalUrl)return true;
+  if(!hosted)return true;
   if(!accessPassword)return false;
   const token=req.headers.cookie?.split(';').map(part=>part.trim()).find(part=>part.startsWith('teacher_session='));
   if(token&&equals(token,'teacher_session='+sessionToken))return true;
@@ -59,10 +66,11 @@ async function body(req,limit=250000){
   return JSON.parse(data||'{}');
 }
 const app=createServer(async(req,res)=>{
-  if(externalUrl&&req.method==='GET'&&req.url==='/healthz'){
+  if(hosted&&req.method==='GET'&&req.url==='/healthz'){
     res.writeHead(200);return res.end('ok');
   }
-  if(req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin))return json(res,403,{error:'عنوان الطلب غير مسموح.'});
+  const origin=origins.get(req.headers.host);
+  if(!origin || (req.headers.origin && req.headers.origin!==origin))return json(res,403,{error:'عنوان الطلب غير مسموح.'});
   if(!authorized(req,res)){
     if(!accessPassword)return json(res,503,{error:'إعداد الوصول إلى المعلم مطلوب.'});
     res.setHeader('WWW-Authenticate','Basic realm="Integrated Teacher", charset="UTF-8"');
@@ -213,11 +221,12 @@ const app=createServer(async(req,res)=>{
 });
 const voice=new WebSocketServer({noServer:true,maxPayload:32000});
 app.on('upgrade',(req,socket,head)=>{
-  if(req.headers.host!==host||req.headers.origin!==origin||!authorized(req)||!req.url.startsWith('/live?')||voice.clients.size){socket.destroy();return;}
+  const origin=origins.get(req.headers.host);
+  if(!origin||req.headers.origin!==origin||!authorized(req)||!req.url.startsWith('/live?')||voice.clients.size){socket.destroy();return;}
   voice.handleUpgrade(req,socket,head,client=>voice.emit('connection',client,req));
 });
 voice.on('connection',(client,req)=>{
-  const url=new URL(req.url,origin), lang=url.searchParams.get('lang');
+  const url=new URL(req.url,origins.get(req.headers.host)), lang=url.searchParams.get('lang');
   const send=data=>{if(client.readyState===WebSocket.OPEN)client.send(JSON.stringify(data));};
   if(!key||url.searchParams.get('consent')!=='yes'||!Object.hasOwn(languages,lang)){send({error:'يتطلب الصوت مفتاح Gemini وموافقتك على إرسال الميكروفون.'});client.close();return;}
   const activity=['lesson','conversation','review','page'].includes(url.searchParams.get('activity'))?url.searchParams.get('activity'):'conversation';
@@ -479,7 +488,7 @@ voice.on('connection',(client,req)=>{
   client.on('error',()=>client.close());
   client.on('close',()=>{clearTimeout(openingTimer);clearTimeout(pageReplyTimer);clearTimeout(pageIdleTimer);upstream.close();});
 });
-app.listen(port,externalUrl?'0.0.0.0':'127.0.0.1',()=>console.log(origin));
+app.listen(port,hosted?'0.0.0.0':'127.0.0.1',()=>console.log(externalOrigins[0]||'http://127.0.0.1:'+port));
 
 
 
