@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS english_daily (
+  date TEXT PRIMARY KEY,
+  items TEXT NOT NULL
+);

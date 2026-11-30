@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>المعلم المتكامل</title><link rel="stylesheet" href="/style.css?v=2"><script type="module" src="/app.js?v=hsk2"></script></head>
+<body>
+<header class="top"><a id="brand" href="/">المعلم المتكامل</a><div class="row"><label>لغة التعلّم <select id="language"><option value="zh">الصينية · ٢</option><option value="en">الإنجليزية · ١</option></select></label><a href="/study">دروس HSK 2</a><button id="settings">الإعدادات</button></div></header>
+<main>
+<section id="home">
+  <section class="teach-home">
+    <h1>علّمني هذا</h1>
+    <p id="home-detail">اختر صور صفحات الكتاب أو الصقها لبدء درس بصوت المعلم.</p>
+    <div id="teach-form-slot"></div>
+  </section>
+  <form id="english-daily" class="teach-home" hidden>
+    <h2>كلمات اليوم · أكسفورد A1</h2>
+    <div class="row">
+      <label id="daily-count-label">كم كلمة تبي تدرس؟ <input id="daily-count" type="number" min="1" max="30" value="5" required></label>
+      <button id="daily-start" class="primary">ابدأ</button>
+    </div>
+    <p id="daily-summary" role="status"></p>
+    <ul id="daily-words" lang="en" dir="ltr" hidden></ul>
+  </form>
+  <div class="choices"><button data-activity="lesson"><strong>درس تجريبي</strong></button><button data-activity="conversation"><span aria-hidden="true">◌</span><strong>تحدث معي</strong><small>محادثة صوتية مفتوحة</small></button><button data-activity="review"><span aria-hidden="true">↻</span><strong>راجع معي</strong><small id="due">مراجعة صوتية</small></button></div>
+</section>
+<section id="saved-pages" hidden><h2>دروس الصور المحفوظة</h2><div id="saved-page-list" class="row"></div></section>
+<section id="classroom" hidden>
+  <div class="session-header"><div><p id="level" class="eyebrow"></p><h1 id="lesson"></h1></div><button id="home-button">العودة للفصل</button></div>
+  <div class="studio">
+    <section class="whiteboard"><header><h2>السبورة التعليمية</h2><span id="board-status"></span></header><div id="page-practice" hidden>
+      <div class="practice-grid">
+        <figure class="source-page" id="source-figure"><img id="source-image" alt="صورة صفحة الكتاب الأصلية"><div class="row" id="source-nav" hidden><button id="previous-source">الصورة السابقة</button><button id="next-source">الصورة التالية</button></div></figure>
+        <section class="sentence-card"><h3 id="page-stage-title"></h3><p id="stage-instructions"></p><div id="sentence-details">
+          <p id="sentence-progress"></p>
+          <h3 id="sentence-text" dir="auto"></h3>
+          <p id="sentence-pronunciation" dir="ltr"></p>
+          <p id="sentence-meaning"></p><p id="guess-hint">خمّن معنى الجملة بصوتك أو اكتب تخمينك. يظهر المعنى بعد محاولتك.</p>
+          <p class="practice-hint">استمع للجملة، ثم اضغط «ابدأ التسجيل» وردّدها. الملاحظات على وضوح النطق وصفية.</p></div>
+        </section>
+      </div>
+    </div><div id="board-content"></div></section>
+    <details class="transcript" open><summary>نص الجلسة</summary><div id="transcript" aria-live="polite"></div><form id="chat" class="row"><input id="message" placeholder="اسأل المعلم كتابةً" aria-label="رسالتك" dir="auto" maxlength="2000" required><button>أرسل</button></form></details>
+  </div>
+  <div class="controls"><div class="status"><span id="indicator"></span><p id="voice-state" role="status">بانتظار بدء الجلسة</p></div>
+    <div class="row"><button id="connect" class="primary">ابدأ الصوت</button><button id="talk" class="primary" hidden>تكلّم</button><button id="pause" disabled>إيقاف الشرح مؤقتًا</button><button id="repeat" disabled>أعد آخر رد</button><label>السرعة <select id="speed"><option value="0.8">٠٫٨</option><option value="1" selected>١</option><option value="1.15">١٫١٥</option></select></label></div>
+  </div>
+</section>
+<p id="notice" role="status"></p>
+</main>
+<dialog id="mic-dialog">
+  <h2>تفعيل الميكروفون</h2>
+  <p>يُرسل صوتك إلى Google عند تسجيل ردّك داخل الدرس.</p>
+  <form method="dialog" class="row">
+    <button id="enable-mic" type="button" class="primary">أوافق، فعّل الميكروفون</button>
+    <button>إلغاء</button>
+  </form>
+</dialog>
+<dialog id="preferences"><div class="session-header"><h2>إعدادات الاتصال</h2><form method="dialog"><button>إغلاق</button></form></div>
+<dl id="provider-info"></dl><p id="setup-help"></p>
+<label class="consent"><input id="consent" type="checkbox"> أوافق على إرسال صوتي أو رسائلي وبيانات المراجعة اللازمة إلى Google لهذه الجلسة. قد تستخدم Google بيانات الفئة المجانية لتحسين منتجاتها.</label>
+<div class="row"><label>الصوت <select id="voice"><option>Puck</option><option>Kore</option></select></label><label>الميكروفون <select id="mode"><option value="auto">محادثة مستمرة</option><option value="ptt">تحدث بزر</option></select></label></div>
+<div class="row"><button id="check">اختبر اتصال الصوت</button><button id="start-from-settings" class="primary" hidden>ابدأ الجلسة</button></div><p id="check-result" role="status"></p>
+</dialog>
+<dialog id="page-dialog">
+  <div class="session-header"><h2>الدروس المحفوظة</h2><form method="dialog"><button>إغلاق</button></form></div>
+  <form id="page-form">
+    <div id="page-upload">
+      <span class="upload-icon" aria-hidden="true">↑</span>
+      <strong>أضف صور الكتاب</strong>
+      <p id="image-limit">اسحب الصور هنا · حتى ٣ صور، ٥ ميغابايت لكل صورة</p>
+      <div class="upload-actions">
+        <label class="file-picker">اختر الصور
+          <input id="page-file" type="file" multiple accept="image/png,image/jpeg,image/webp" aria-describedby="image-limit">
+        </label>
+        <button id="paste-image" type="button">لصق من الحافظة <kbd dir="ltr">Ctrl+V</kbd></button>
+      </div>
+      <p id="selected-image" role="status"></p>
+    </div>
+    <label class="consent"><input id="page-consent" type="checkbox" required> <span id="page-consent-label">أوافق على إرسال الصورة ومحتواها إلى Google لشرح الصفحة.</span></label>
+    <label class="consent"><input id="page-mic" type="checkbox"> أريد المشاركة بالميكروفون، وأوافق على إرسال صوتي إلى Google عند التسجيل.</label>
+    <button id="read-page" class="primary">ابدأ الدرس</button>
+    <button id="start-page" class="primary" type="button" hidden>ابدأ الشرح بالصوت</button>
+    <p id="page-result" role="status"></p>
+  </form>
+</dialog>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
+
+
